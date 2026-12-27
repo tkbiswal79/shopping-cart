@@ -4,6 +4,7 @@ const cartModel = require("../model/cartModel");
 const axios = require("axios");
 const bcrypt = require("bcryptjs");
 const sendToken = require("../utils/jwt");
+const mongoose = require("mongoose");
 
 const appRoot = require('app-root-path');
 
@@ -43,46 +44,26 @@ const logger = winston.createLogger({
 });
 
 const getAllProducts = async (req, res) => {
-  logger.info("Fetching products from DummyJSON");
+  logger.info("Fetching products from MongoDB product database");
 
   try {
-    const internalProducts = await productModel.find();
-    const externalResponse = await axios.get("https://dummyjson.com/products", {
-      params: { limit: 100 },
-    });
+    const productDatabase = mongoose.connection.useDb("product");
+    const productDatabaseModel = productDatabase.model("Product", productModel.schema);
+    const storedProducts = await productDatabaseModel.find().lean();
 
-    const dummyProducts = Array.isArray(externalResponse.data?.products)
-      ? externalResponse.data.products
-      : [];
+    const normalizedProducts = storedProducts.map((product) => ({
+      ...product,
+      title: product.title || product.name || "Untitled product",
+      image: product.thumbnail || product.image || product.images?.[0] || "",
+      rating: typeof product.rating === "number"
+        ? { rate: product.rating, count: product.stock || 0 }
+        : product.rating || { rate: 0, count: 0 },
+    }));
 
-    const normalizedProducts = dummyProducts.map((product) => {
-      const image = product.thumbnail || product.images?.[0] || "";
-      return {
-        ...product,
-        image,
-        rating: {
-          rate: Number(product.rating) || 0,
-          count: Number(product.stock) || 0,
-        },
-      };
-    });
-
-    const normalizedInternalProducts = internalProducts.map((product) => {
-      const plainProduct = product.toObject ? product.toObject() : product;
-      return {
-        ...plainProduct,
-        title: plainProduct.title || plainProduct.name || "Untitled product",
-        image: plainProduct.image || plainProduct.thumbnail || "",
-        rating: typeof plainProduct.rating === "number"
-          ? { rate: plainProduct.rating, count: plainProduct.stock || 0 }
-          : plainProduct.rating || { rate: 0, count: 0 },
-      };
-    });
-
-    console.log("DummyJSON products fetched:", normalizedProducts.length);
-    return res.status(200).json([...normalizedInternalProducts, ...normalizedProducts]);
+    console.log("MongoDB products fetched:", normalizedProducts.length);
+    return res.status(200).json(normalizedProducts);
   } catch (error) {
-    console.error("Error fetching DummyJSON products:", error.message);
+    console.error("Error fetching MongoDB products:", error.message);
     return res.status(500).json({ message: "Failed to fetch products." });
   }
 };
@@ -273,20 +254,25 @@ const getCartNumber = asyncHandler(async (req, res) => {
 const getProductById = async (req, res) => {
   try {
     const { id } = req.params;
-    const externalResponse = await axios.get(`https://dummyjson.com/products/${encodeURIComponent(id)}`);
-    const product = externalResponse.data;
+    const productDatabase = mongoose.connection.useDb("product");
+    const productDatabaseModel = productDatabase.model("Product", productModel.schema);
+    const product = await productDatabaseModel.findOne({ id: Number(id) }).lean();
+
+    if (!product) {
+      return res.status(404).json({ message: "Product not found." });
+    }
 
     return res.status(200).json({
       ...product,
-      image: product.thumbnail || product.images?.[0] || "",
-      rating: {
-        rate: Number(product.rating) || 0,
-        count: Number(product.stock) || 0,
-      },
+      title: product.title || product.name || "Untitled product",
+      image: product.thumbnail || product.image || product.images?.[0] || "",
+      rating: typeof product.rating === "number"
+        ? { rate: product.rating, count: product.stock || 0 }
+        : product.rating || { rate: 0, count: 0 },
     });
   } catch (error) {
-    console.error("Error fetching DummyJSON product:", error.message);
-    return res.status(error.response?.status || 500).json({ message: "Product not found." });
+    console.error("Error fetching product:", error.message);
+    return res.status(500).json({ message: "Failed to fetch product." });
   }
 };
 
