@@ -26,7 +26,7 @@ userRoutes.post("/logout", logout);
 
 
 //This will create New User
-userRoutes.post(createUser);
+userRoutes.post("/",createUser);
 //This will get user Ddetails
 userRoutes.get("/:id",getUser);
 //This will Create new Document if it does not exist and will update the Document if it exists.

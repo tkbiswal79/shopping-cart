@@ -22,7 +22,7 @@ const Layout = () => {
   return (
     <>
       {loading && <Loader />}
-      <ToastContainer autoClose={500} />
+      <ToastContainer autoClose={1000} />
       <Header />
       <Outlet />
     </>

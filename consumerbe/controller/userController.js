@@ -1,7 +1,7 @@
 const asyncHandler = require("../middleware/asyncHandler");
 const userModel = require("../model/userModel");
 //const cartModel = require("../model/cartModel");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 const sendToken = require("../utils/jwt");
 const logger = require("../utils/logger"); // Winston logger
 
@@ -53,6 +53,8 @@ const login = asyncHandler(async (req, res) => {
   }
 
   const isExist = await userModel.findOne({ email });
+  console.log("hheloo",isExist);
+  
 
   if (!isExist) {
     logger.warn(`Login failed - user not found: ${email}`);
@@ -78,17 +80,20 @@ logger.info(`Login attempt - email: ${email}, IP: ${ip}, Agent: ${userAgent}`);
 
 const register = asyncHandler(async (req, res) => {
   const { email, password, name } = req.body;
+
   if (!email || !password || !name) {
-    res.status(401).json({ success: false, message: "Invalid credential" });
+    return res.status(401).json({ success: false, message: "Invalid credential" });
   }
+
   const isExist = await userModel.findOne({ email });
   if (!isExist) {
-    const newUser = await userModel.create(req.body);
+    const newUser = await userModel.create({ email, password, name });
     sendToken(newUser, res);
   } else {
-    res.status(400).json({ success: false, message: "Mail already exists" });
+    return res.status(400).json({ success: false, message: "Mail already exists" });
   }
 });
+
 const getProfile = async (req, res) => {
   try {
     const user = await userModel.findById(req.userId).select("-password"); 

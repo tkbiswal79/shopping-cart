@@ -2,7 +2,7 @@ const asyncHandler = require("../middleware/asyncHandler");
 const productModel = require("../model/productModel"); 
 const cartModel = require("../model/cartModel");
 const axios = require("axios");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 const sendToken = require("../utils/jwt");
 
 const appRoot = require('app-root-path');
@@ -108,7 +108,32 @@ const setAllProducts = async (req, res) => {
 
 const addCart = asyncHandler(async (req, res) => {
   const { userId } = req;
-  const { id } = req.body.product;
+  const product = req.body?.product;
+
+  if (!product || product.id == null) {
+    res.status(400);
+    throw new Error("Product data is required");
+  }
+
+  const normalizedProduct = {
+    id: Number(product.id),
+    title: product.title || "Untitled product",
+    price: Number(product.price) || 0,
+    description: product.description || "No description available",
+    rating: {
+      rate: Number(product.rating?.rate) || 0,
+      count: Number(product.rating?.count) || 0,
+    },
+    category: product.category || "Other",
+    image: product.image || "https://placehold.co/600x600?text=Product",
+  }; 
+
+  if (!Number.isFinite(normalizedProduct.id)) {
+    res.status(400);
+    throw new Error("Valid product id is required");
+  }
+
+  const { id } = normalizedProduct;
   const cart = await cartModel.findOne({ user: userId });
   if (cart) {
     const productExist = cart.cartItems.findIndex(
@@ -128,7 +153,7 @@ const addCart = asyncHandler(async (req, res) => {
     } else {
       const addNewProduct = await cartModel.findOneAndUpdate(
         { user: userId },
-        { $push: { cartItems: { product: { ...req.body.product } } } },
+        { $push: { cartItems: { product: normalizedProduct } } },
         { new: true }
       );
       res.status(200).json({
@@ -137,13 +162,13 @@ const addCart = asyncHandler(async (req, res) => {
       });
     }
   } else {
-    const product = await cartModel.create({
+    const createdCart = await cartModel.create({
       user: userId,
-      cartItems: [{ product: { ...req.body.product } }],
+      cartItems: [{ product: normalizedProduct }],
     });
     res.status(200).json({
       message: "Added Cart",
-      total: product?.cartItems?.length,
+      total: createdCart?.cartItems?.length,
     });
   }
 });
@@ -183,7 +208,7 @@ const addCartQty = asyncHandler(async (req, res) => {
   });
   if (cart) {
     await cartModel.findOneAndUpdate(
-      { "cartItems.product.id": productId },
+      { user: userId, "cartItems.product.id": productId },
       { $inc: { "cartItems.$.quantity": 1 } },
       { new: true }
     );
@@ -203,7 +228,7 @@ const decreaseCartQty = asyncHandler(async (req, res) => {
   });
   if (cart) {
     await cartModel.findOneAndUpdate(
-      { "cartItems.product.id": productId },
+      { user: userId, "cartItems.product.id": productId },
       { $inc: { "cartItems.$.quantity": -1 } },
       { new: true }
     );

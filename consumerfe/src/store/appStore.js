@@ -28,7 +28,7 @@ export const useAppStore = create((set, get) => ({
       }
     } catch (error) {
       set((state) => ({ loading: false }));
-      toast, error(error?.response?.data?.message);
+      toast.error(error?.response?.data?.message || "Login failed");
       console.log(error);
     }
   },
@@ -61,7 +61,7 @@ export const useAppStore = create((set, get) => ({
   addCart: async (product, navigate) => {
     try {
       set((state) => ({ loading: true }));
-      const { data, status } = await API("/api/user/add-cart", {
+      const { data, status } = await API("/api/cart/add-cart", {
         method: "POST",
         data: {
           product: { ...product },
@@ -97,7 +97,7 @@ export const useAppStore = create((set, get) => ({
   addCartQty: async (id) => {
     try {
       set((state) => ({ loading: true }));
-      const { data, status } = await API("/api/user/add-qty", {
+      const { data, status } = await API("/api/cart/add-qty", {
         method: "POST",
         data: { productId: id },
       });

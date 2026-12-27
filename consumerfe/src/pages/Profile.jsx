@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { useAppStore } from "../store/appStore";
+import API from "../utils/axios";
+import { toast } from "react-toastify";
 
 const Profile = () => {
   const { user } = useAppStore();
@@ -17,32 +19,22 @@ const Profile = () => {
   };
 
   const handleSave = async () => {
-  try {
-    const res = await fetch(
-      `${import.meta.env.VITE_BASE_URL}/api/user/${user._id}`, // match backend
-      {
-        method: "PUT", // must be PUT
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify(formData),
+    try {
+      const { data, status } = await API.put(`/api/user/${user._id}`, formData);
+
+      if (status === 200) {
+        const updatedUser = data.user || data;
+        useAppStore.setState({ user: updatedUser });
+        localStorage.setItem("user", JSON.stringify(updatedUser));
+        toast.success("Profile updated!");
+        setEditing(false);
       }
-    );
-
-    const data = await res.json();
-
-    if (res.ok) {
-      alert("Profile updated!");
-      setEditing(false);
-    } else {
-      alert(data.message || "Update failed.");
+    } catch (err) {
+      console.error("Error updating profile:", err);
+      toast.error(err?.response?.data?.message || "Update failed.");
     }
-  } catch (err) {
-    console.error("Error updating profile:", err);
-    alert("Server error while updating.");
-  }
-};
+  };
+
 
 
   return (

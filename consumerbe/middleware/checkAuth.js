@@ -2,20 +2,23 @@ const jwt = require("jsonwebtoken");
 const asyncHandler = require("./asyncHandler");
 
 const checkAuth = asyncHandler(async (req, res, next) => {
-  const { token } = req.cookies;
+  const authHeader = req.headers.authorization;
+  const token =
+    authHeader && authHeader.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : req.cookies?.token;
 
-  if (token) {
-    jwt.verify(token, process.env.SECRET_KEY, (err, user) => {
-      if (err) {
-        res.status(400);
-        throw new Error("Invalid token");
-      }
-      req.userId = user.id;
-      next();
-    });
-  } else {
-    return res.status(401).json({ success: false, message: "Unauthorized" });
+  if (!token) {
+    return res.status(401).json({ success: false, message: "Unauthorized: No token" });
   }
+
+  jwt.verify(token, process.env.SECRET_KEY, (err, decoded) => {
+    if (err) {
+      return res.status(401).json({ success: false, message: "Invalid or expired token" });
+    }
+    req.userId = decoded.id;
+    next();
+  });
 });
 
 module.exports = checkAuth;
