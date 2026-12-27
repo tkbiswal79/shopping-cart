@@ -12,7 +12,7 @@ const DetailPage = () => {
 
   const getSingleProduct = async () => {
     try {
-      const { data, status } = await axios(`http://localhost:2060/api/getAllProducts/${id}`);
+      const { data, status } = await axios(`http://localhost:2060/api/cart/getAllProducts/${id}`);
 
       // console.log(data);
       setSingleProduct(data);

@@ -43,35 +43,47 @@ const logger = winston.createLogger({
 });
 
 const getAllProducts = async (req, res) => {
+  logger.info("Fetching products from DummyJSON");
 
-logger.log({
-  level: 'info',
-  message: 'Hello distributed log files!'
-});
-
-logger.info('Hello again distributed logs');
-
- morgan(':method :url :status :res[content-length] - :response-time ms') 
- 
   try {
-    
-    const internalProducts = await productModel.find();    
-    const externalResponse = await axios.get(
-      "https://ecommerce-backend-new.vercel.app/api/products"
-    );
+    const internalProducts = await productModel.find();
+    const externalResponse = await axios.get("https://dummyjson.com/products", {
+      params: { limit: 100 },
+    });
 
+    const dummyProducts = Array.isArray(externalResponse.data?.products)
+      ? externalResponse.data.products
+      : [];
 
-    const externalProducts =  Array.isArray(externalResponse.data) ? externalResponse.data : [];
+    const normalizedProducts = dummyProducts.map((product) => {
+      const image = product.thumbnail || product.images?.[0] || "";
+      return {
+        ...product,
+        image,
+        rating: {
+          rate: Number(product.rating) || 0,
+          count: Number(product.stock) || 0,
+        },
+      };
+    });
 
-    console.log("External products fetched:", externalProducts.length);
+    const normalizedInternalProducts = internalProducts.map((product) => {
+      const plainProduct = product.toObject ? product.toObject() : product;
+      return {
+        ...plainProduct,
+        title: plainProduct.title || plainProduct.name || "Untitled product",
+        image: plainProduct.image || plainProduct.thumbnail || "",
+        rating: typeof plainProduct.rating === "number"
+          ? { rate: plainProduct.rating, count: plainProduct.stock || 0 }
+          : plainProduct.rating || { rate: 0, count: 0 },
+      };
+    });
 
-    // Merge both arrays
-    const allProducts = [...internalProducts, ...externalProducts];
-
-    res.status(200).json(allProducts);
+    console.log("DummyJSON products fetched:", normalizedProducts.length);
+    return res.status(200).json([...normalizedInternalProducts, ...normalizedProducts]);
   } catch (error) {
-    console.error("Error fetching products:", error);
-    res.status(500).json({ message: "Failed to fetch products." });
+    console.error("Error fetching DummyJSON products:", error.message);
+    return res.status(500).json({ message: "Failed to fetch products." });
   }
 };
 
@@ -258,6 +270,26 @@ const getCartNumber = asyncHandler(async (req, res) => {
   } else res.status(200).json(0);
 });
 
+const getProductById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const externalResponse = await axios.get(`https://dummyjson.com/products/${encodeURIComponent(id)}`);
+    const product = externalResponse.data;
+
+    return res.status(200).json({
+      ...product,
+      image: product.thumbnail || product.images?.[0] || "",
+      rating: {
+        rate: Number(product.rating) || 0,
+        count: Number(product.stock) || 0,
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching DummyJSON product:", error.message);
+    return res.status(error.response?.status || 500).json({ message: "Product not found." });
+  }
+};
+
 module.exports = {
   addCart,
   removeCart,
@@ -266,6 +298,7 @@ module.exports = {
   getUserCart,
   getCartNumber,
   getAllProducts, 
+  getProductById,
   setAllProducts
   
 };

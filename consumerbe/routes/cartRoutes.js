@@ -11,7 +11,8 @@ const {
   addCartQty,
   getUserCart,
   getCartNumber,
-  getAllProducts
+  getAllProducts,
+  getProductById
 } = require("../controller/cartController");
 
 //Define Routes mapped to Services/End Points
@@ -23,5 +24,7 @@ CartRoute.post("/add-cart", checkAuth, addCart);
 CartRoute.delete("/remove-cart", checkAuth, removeCart);
 CartRoute.post("/add-qty", checkAuth, addCartQty);
 CartRoute.post("/decrease-qty", checkAuth, decreaseCartQty);
+CartRoute.get('/product/:id', getProductById);
+CartRoute.get("/getAllProducts/:id", getProductById);
 
 module.exports = CartRoute;
